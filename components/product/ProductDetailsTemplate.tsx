@@ -26,6 +26,8 @@ import {
   AlertTriangle,
   Flame,
   ArrowLeft,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react'
 import Image from 'next/image'
 import type { CatalogProduct, StockStatus } from '@/lib/catalog.types'
@@ -33,6 +35,12 @@ import AddToQuoteButton from '@/components/catalog/AddToQuoteButton'
 import { RelatedProductsCarousel } from '@/components/catalog/RelatedProductsCarousel'
 import { DiscoverMoreCategories } from '@/components/catalog/DiscoverMoreCategories'
 import { ProductVariantSelector } from '@/components/product/ProductVariantSelector'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 const STATUS_CONFIG: Record<
   StockStatus,
@@ -92,6 +100,19 @@ export function ProductDetailsTemplate({
 
   // Estado de variante seleccionada — compartido con AddToQuoteButton
   const [selectedVariant, setSelectedVariant] = React.useState<string | null>(null)
+  const [isLightboxOpen, setIsLightboxOpen] = React.useState(false)
+  const [isZoomed, setIsZoomed] = React.useState(false)
+
+  const galleryImages = React.useMemo(() => {
+    const imgs = [product.image, ...(product.gallery ?? [])].filter(Boolean)
+    return Array.from(new Set(imgs))
+  }, [product.image, product.gallery])
+
+  const [activeImage, setActiveImage] = React.useState(product.image)
+
+  React.useEffect(() => {
+    setActiveImage(product.image)
+  }, [product.image])
 
   const hasVariants = product.variants && product.variants.length > 0
 
@@ -113,17 +134,35 @@ export function ProductDetailsTemplate({
 
         {/* ── Columna Izquierda: Imagen ─────────────────────────────────── */}
         <div className="space-y-3 md:sticky md:top-4">
-          <div className="relative aspect-square bg-white rounded-2xl overflow-hidden border border-gray-200 shadow-sm">
-            <Image
-              src={product.image}
-              alt={`Foto de ${product.name} — CharaTools`}
-              fill
-              className="object-contain p-6"
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              priority
-            />
+          <div className="relative aspect-square bg-white rounded-2xl overflow-hidden border border-gray-200 shadow-sm group">
+            <button
+              type="button"
+              onClick={() => {
+                setIsZoomed(false)
+                setIsLightboxOpen(true)
+              }}
+              aria-label={`Ampliar imagen de ${product.name}`}
+              className="relative w-full h-full block cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
+            >
+              <Image
+                src={activeImage}
+                alt={`Foto de ${product.name} — CharaTools`}
+                fill
+                className="object-contain p-6 transition-transform duration-300 group-hover:scale-105"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                priority
+              />
+              {/* Indicador visual de ampliación */}
+              <span
+                aria-hidden="true"
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-gray-200 text-[11px] font-bold text-gray-700 shadow-sm group-hover:bg-yellow-400 group-hover:text-black group-hover:border-yellow-500 transition-colors"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+                <span>Ampliar</span>
+              </span>
+            </button>
             {/* Badge de estado flotante */}
-            <div className="absolute top-4 left-4">
+            <div className="absolute top-4 left-4 pointer-events-none">
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${status.color}`}
               >
@@ -133,16 +172,46 @@ export function ProductDetailsTemplate({
             </div>
           </div>
 
-          {/* Tags del producto */}
+          {/* Miniaturas si existen múltiples fotos */}
+          {galleryImages.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Galería de imágenes del producto">
+              {galleryImages.map((imgUrl, idx) => {
+                const isSelected = activeImage === imgUrl
+                return (
+                  <button
+                    key={imgUrl}
+                    type="button"
+                    onClick={() => setActiveImage(imgUrl)}
+                    aria-label={`Ver imagen ${idx + 1} de ${product.name}`}
+                    aria-pressed={isSelected}
+                    className={`relative w-16 h-16 shrink-0 rounded-xl overflow-hidden border-2 bg-white transition-all ${
+                      isSelected ? 'border-yellow-400 ring-2 ring-yellow-200' : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <Image
+                      src={imgUrl}
+                      alt=""
+                      fill
+                      className="object-contain p-1.5"
+                      sizes="64px"
+                    />
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Tags del producto (navegables al buscador del catálogo) */}
           {product.tags && product.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5" aria-label="Etiquetas del producto">
               {product.tags.map((tag) => (
-                <span
+                <Link
                   key={tag}
-                  className="inline-block bg-gray-100 text-gray-500 text-[10px] font-medium px-2.5 py-1 rounded-full"
+                  href={`/catalogo?q=${encodeURIComponent(tag)}`}
+                  className="inline-block bg-gray-100 hover:bg-yellow-100 text-gray-600 hover:text-yellow-900 text-[10px] font-medium px-2.5 py-1 rounded-full transition-colors"
                 >
                   {tag}
-                </span>
+                </Link>
               ))}
             </div>
           )}
@@ -203,17 +272,19 @@ export function ProductDetailsTemplate({
               <h2 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
                 Disponibilidad
               </h2>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold border ${status.color}`}
-              >
-                <StatusIcon className="w-4 h-4" aria-hidden="true" />
-                {status.label}
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold border ${status.color}`}
+                >
+                  <StatusIcon className="w-4 h-4" aria-hidden="true" />
+                  {status.label}
+                </span>
                 {!isOutOfStock && (
-                  <span className="font-normal text-xs opacity-70 ml-1">
-                    — Confirma por WhatsApp
+                  <span className="text-xs text-gray-500">
+                    Confirmación inmediata al enviar tu cotización
                   </span>
                 )}
-              </span>
+              </div>
             </div>
 
             {/* ── Botón de Cotización (Client Island) ───────────────────── */}
@@ -235,6 +306,62 @@ export function ProductDetailsTemplate({
 
       {/* ── Anti-Dead-End UX: Explorar más categorías ──────────────────── */}
       <DiscoverMoreCategories categorySlug={product.category} isCompact={isModal} />
+
+      {/* ── Lightbox de Imagen Ampliada ────────────────────────────────── */}
+      <Dialog
+        open={isLightboxOpen}
+        onOpenChange={(open) => {
+          setIsLightboxOpen(open)
+          if (!open) setIsZoomed(false)
+        }}
+      >
+        <DialogContent
+          overlayClassName="z-[70] bg-black/85 backdrop-blur-sm"
+          className="z-[70] max-w-4xl w-[calc(100%-1.5rem)] p-3 sm:p-5 bg-white border-gray-200 rounded-2xl overflow-hidden"
+        >
+          <DialogTitle className="text-sm sm:text-base font-bold text-gray-900 pr-8 truncate">
+            {product.name}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Vista ampliada de la imagen de {product.name}. Toca la imagen para acercar o alejar.
+          </DialogDescription>
+
+          <div className="relative w-full h-[65vh] sm:h-[72vh] bg-gray-50 rounded-xl overflow-auto flex items-center justify-center border border-gray-100">
+            <button
+              type="button"
+              onClick={() => setIsZoomed((prev) => !prev)}
+              aria-label={isZoomed ? 'Alejar imagen' : 'Acercar imagen'}
+              className={`relative flex items-center justify-center transition-transform duration-200 focus:outline-none ${
+                isZoomed ? 'cursor-zoom-out scale-150 sm:scale-175' : 'cursor-zoom-in w-full h-full'
+              }`}
+            >
+              <img
+                src={activeImage}
+                alt={`Vista ampliada de ${product.name}`}
+                className="max-h-[60vh] sm:max-h-[68vh] w-auto object-contain p-4 select-none"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsZoomed((prev) => !prev)}
+              className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-900/85 text-white text-xs font-semibold hover:bg-gray-900 transition-colors shadow-md"
+            >
+              {isZoomed ? (
+                <>
+                  <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  Alejar
+                </>
+              ) : (
+                <>
+                  <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  Acercar
+                </>
+              )}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
     </div>
   )

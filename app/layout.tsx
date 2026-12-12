@@ -67,6 +67,7 @@ import { QuotationDrawer } from '@/components/quotation/QuotationDrawer'
 import { Footer } from '@/components/global/Footer'
 import { WhatsAppFAB } from '@/components/global/WhatsAppFAB'
 import { CasheaAlertBar } from '@/components/global/CasheaAlertBar'
+import { Toaster } from '@/components/ui/sonner'
 
 export default function RootLayout({
   children,
@@ -92,6 +93,7 @@ export default function RootLayout({
         {/* Elementos flotantes globales */}
         <QuotationDrawer />
         <WhatsAppFAB />
+        <Toaster position="top-center" richColors closeButton theme="light" />
 
         {/* Privacidad y Consentimiento (Cookiebot) — Debe ir primero */}
         {process.env.NODE_ENV === 'production' && (

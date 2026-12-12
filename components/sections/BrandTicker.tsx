@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import Link from 'next/link'
 import Marquee from 'react-fast-marquee'
 
 const BRANDS = [
@@ -57,19 +58,21 @@ export function BrandTicker({ variant = 'dark', grayscale = true }: BrandTickerP
     : 'transition-all duration-300'
 
   return (
-    <div className={`w-full overflow-hidden ${bgClass}`} aria-hidden="true">
+    <div className={`w-full overflow-hidden ${bgClass}`} aria-label="Marcas disponibles en CharaTools">
       <Marquee pauseOnHover={true} speed={40} gradient={false}>
         {BRANDS.map((brand, idx) => (
-          <div 
-            key={`${brand.name}-${idx}`} 
-            className="mx-8 md:mx-12 w-24 md:w-36 h-10 md:h-14 flex items-center justify-center"
+          <Link
+            key={`${brand.name}-${idx}`}
+            href={`/catalogo?q=${encodeURIComponent(brand.name)}`}
+            aria-label={`Ver productos de ${brand.name}`}
+            className="mx-8 md:mx-12 w-24 md:w-36 h-10 md:h-14 flex items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400"
           >
             <img
               src={brand.src}
-              alt={`Logo de ${brand.name}`}
+              alt={brand.name}
               className={`max-h-full max-w-full object-contain cursor-pointer ${imgClass}`}
             />
-          </div>
+          </Link>
         ))}
       </Marquee>
     </div>

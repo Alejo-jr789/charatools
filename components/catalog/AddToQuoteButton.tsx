@@ -56,7 +56,12 @@ export default function AddToQuoteButton({ product, selectedVariant }: AddToQuot
   const isOutOfStock = product.status === 'out-of-stock'
 
   const handleAdd = () => {
-    if (isOutOfStock || isInQuotation) return
+    if (isOutOfStock) return
+
+    if (isInQuotation || status === 'added') {
+      setDrawerOpen(true)
+      return
+    }
 
     // Si hay variante seleccionada, la incluimos en el nombre del ítem
     // para que el equipo de ventas sepa exactamente qué medida cotizar.
@@ -99,12 +104,12 @@ export default function AddToQuoteButton({ product, selectedVariant }: AddToQuot
     <div className="space-y-2">
       <button
         onClick={handleAdd}
-        disabled={isOutOfStock || isInQuotation}
+        disabled={isOutOfStock}
         aria-label={
           isOutOfStock
             ? 'Sin stock — no disponible para cotizar'
             : isInQuotation
-              ? `${product.name} ya está en tu lista`
+              ? `Ver ${product.name} en tu lista de cotización`
               : `Agregar ${product.name} a mi cotización`
         }
         aria-pressed={isInQuotation}
@@ -114,10 +119,10 @@ export default function AddToQuoteButton({ product, selectedVariant }: AddToQuot
           ${isOutOfStock
             ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
             : isInQuotation
-              ? 'bg-white border-2 border-yellow-400 text-gray-900 cursor-default'
+              ? 'bg-white border-2 border-yellow-400 text-gray-900 hover:bg-yellow-50 cursor-pointer'
               : status === 'added'
-                ? 'bg-neutral-800 text-white shadow-lg cursor-default'
-                : 'bg-yellow-400 hover:bg-yellow-500 text-black shadow-lg shadow-yellow-200/50 hover:shadow-yellow-300/50'
+                ? 'bg-neutral-800 text-white shadow-lg cursor-pointer'
+                : 'bg-yellow-400 hover:bg-yellow-500 text-black shadow-lg shadow-yellow-200/50 hover:shadow-yellow-300/50 cursor-pointer'
           }
         `}
       >
@@ -129,7 +134,7 @@ export default function AddToQuoteButton({ product, selectedVariant }: AddToQuot
         ) : isInQuotation ? (
           <>
             <Check className="w-5 h-5 text-yellow-500" aria-hidden="true" />
-            En tu lista de cotización
+            En tu lista · Ver cotización
           </>
         ) : status === 'added' ? (
           <>

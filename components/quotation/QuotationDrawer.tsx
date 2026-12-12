@@ -27,20 +27,33 @@ import { useWhatsAppCheckout } from '@/hooks/useWhatsAppCheckout'
  * para evitar re-renders en cada keystroke. Solo sincroniza al store en onBlur.
  * Los datos persisten gracias al middleware persist de Zustand.
  */
-function ContactForm() {
+function ContactForm({
+  cedulaError,
+  onClearCedulaError,
+  cedulaInputRef,
+}: {
+  cedulaError: boolean
+  onClearCedulaError: () => void
+  cedulaInputRef: React.RefObject<HTMLInputElement | null>
+}) {
   const contactInfo = useQuotationStore((s) => s.contactInfo)
   const setContactField = useQuotationStore((s) => s.setContactField)
 
   const nombreRef = React.useRef<HTMLInputElement>(null)
-  const cedulaRef = React.useRef<HTMLInputElement>(null)
   const sectorRef = React.useRef<HTMLInputElement>(null)
 
   // Sincronizar valores del store a los refs al montar
   React.useEffect(() => {
-    if (nombreRef.current) nombreRef.current.value = contactInfo.nombre
-    if (cedulaRef.current) cedulaRef.current.value = contactInfo.cedula
-    if (sectorRef.current) sectorRef.current.value = contactInfo.sector
-  }, [contactInfo.nombre, contactInfo.cedula, contactInfo.sector])
+    if (nombreRef.current && nombreRef.current.value !== contactInfo.nombre) {
+      nombreRef.current.value = contactInfo.nombre
+    }
+    if (cedulaInputRef.current && cedulaInputRef.current.value !== contactInfo.cedula) {
+      cedulaInputRef.current.value = contactInfo.cedula
+    }
+    if (sectorRef.current && sectorRef.current.value !== contactInfo.sector) {
+      sectorRef.current.value = contactInfo.sector
+    }
+  }, [contactInfo.nombre, contactInfo.cedula, contactInfo.sector, cedulaInputRef])
 
   const inputClass =
     'w-full h-10 px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-yellow-400 transition-all'
@@ -61,6 +74,7 @@ function ContactForm() {
           type="text"
           placeholder="Nombre Completo"
           defaultValue={contactInfo.nombre}
+          onChange={(e) => setContactField('nombre', e.target.value)}
           onBlur={(e) => setContactField('nombre', e.target.value)}
           className={inputClass}
           autoComplete="name"
@@ -72,17 +86,30 @@ function ContactForm() {
           Cédula de Identidad / RIF
         </label>
         <input
-          ref={cedulaRef}
+          ref={cedulaInputRef}
           id="contact-cedula"
           type="text"
           placeholder="Cédula / RIF *"
           defaultValue={contactInfo.cedula}
+          onChange={(e) => {
+            setContactField('cedula', e.target.value)
+            if (e.target.value.trim()) onClearCedulaError()
+          }}
           onBlur={(e) => setContactField('cedula', e.target.value)}
-          className={inputClass}
+          className={`${inputClass} ${
+            cedulaError ? 'border-red-500 bg-red-50/40 ring-2 ring-red-200 focus:border-red-500 focus:ring-red-300' : ''
+          }`}
           autoComplete="off"
           required
           aria-required="true"
+          aria-invalid={cedulaError}
+          aria-describedby={cedulaError ? 'contact-cedula-error' : undefined}
         />
+        {cedulaError && (
+          <p id="contact-cedula-error" role="alert" className="mt-1 text-xs font-medium text-red-600">
+            Ingresa tu Cédula o RIF para enviar la cotización.
+          </p>
+        )}
       </div>
 
       <div>
@@ -95,6 +122,7 @@ function ContactForm() {
           type="text"
           placeholder="Sector / Zona"
           defaultValue={contactInfo.sector}
+          onChange={(e) => setContactField('sector', e.target.value)}
           onBlur={(e) => setContactField('sector', e.target.value)}
           className={inputClass}
           autoComplete="address-level2"
@@ -108,6 +136,8 @@ function ContactForm() {
 
 export function QuotationDrawer() {
   const [mounted, setMounted] = React.useState(false)
+  const [cedulaError, setCedulaError] = React.useState(false)
+  const cedulaInputRef = React.useRef<HTMLInputElement>(null)
 
   const isOpen = useQuotationStore((s) => s.isDrawerOpen)
   const setDrawerOpen = useQuotationStore((s) => s.setDrawerOpen)
@@ -139,6 +169,14 @@ export function QuotationDrawer() {
 
   // ── Disparar WhatsApp ──────────────────────────────────────────────────────
   const handleSendWhatsApp = () => {
+    const currentCedula = cedulaInputRef.current?.value ?? contactInfo.cedula
+    if (!currentCedula.trim()) {
+      setCedulaError(true)
+      cedulaInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      cedulaInputRef.current?.focus()
+    } else {
+      setCedulaError(false)
+    }
     // La lógica de validación, formateo, tracking y window.open está encapsulada en el hook
     handleWhatsAppCheckout()
   }
@@ -244,7 +282,11 @@ export function QuotationDrawer() {
             {showVipBanner && <VipPromotionBanner variant="drawer" />}
 
             {/* ── Formulario de Contacto ── */}
-            <ContactForm />
+            <ContactForm
+              cedulaError={cedulaError}
+              onClearCedulaError={() => setCedulaError(false)}
+              cedulaInputRef={cedulaInputRef}
+            />
 
             {/* Limpiar lista */}
             <Button

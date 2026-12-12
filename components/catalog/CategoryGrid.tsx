@@ -17,7 +17,7 @@ interface Category {
 const categories: Category[] = [
   {
     id: '1',
-    slug: 'herramientas-en-general',
+    slug: 'herramientas-electricas',
     title: 'Herramientas en General',
     subtitle: 'Eléctricas, manuales y accesorios para profesionales.',
     bgColor: 'bg-neutral-300',

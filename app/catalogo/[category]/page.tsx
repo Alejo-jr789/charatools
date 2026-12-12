@@ -6,7 +6,7 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { getPublicCatalog } from '@/app/actions/catalogActions'
 import { MOCK_CATALOG } from '@/lib/mockCatalog'
 import { CatalogPageView } from '@/components/catalog/CatalogPageView'
@@ -54,6 +54,11 @@ export function generateStaticParams() {
 
 export default async function DynamicCategoryPage({ params }: PageProps) {
   const { category } = await params
+
+  if (category === 'herramientas-en-general') {
+    permanentRedirect('/catalogo/herramientas-electricas')
+  }
+
   const seoData = seoCategoryData[category]
   
   // ── 1. Empty State / NotFound B2B UI ──────────────────────────────────────

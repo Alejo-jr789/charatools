@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Plus, Check, Info } from 'lucide-react'
-import Image from 'next/image'
+import { toast } from 'sonner'
 import { useQuotationStore } from '@/store/quotationStore'
 import type { CatalogProduct, StockStatus } from '@/lib/catalog.types'
 
@@ -55,16 +55,23 @@ export function ProductCard({ product }: ProductCardProps) {
   }, [])
   
   const addItem = useQuotationStore((s) => s.addItem)
+  const setDrawerOpen = useQuotationStore((s) => s.setDrawerOpen)
   const isInQuotationStore = useQuotationStore((s) => 
     s.items.some(item => item.id === product.id)
   )
   const isInQuotation = mounted && isInQuotationStore
 
   const badge = statusBadges[product.status]
+  const isDisabled = product.status === 'out-of-stock'
 
   const handleAddClick = React.useCallback((e: React.MouseEvent) => {
     e.preventDefault() // Prevenir navegación si se hace clic en el botón
-    if (status === 'added') return
+    if (isDisabled) return
+
+    if (isInQuotation || status === 'added') {
+      setDrawerOpen(true)
+      return
+    }
 
     addItem({
       id: product.id,
@@ -78,121 +85,136 @@ export function ProductCard({ product }: ProductCardProps) {
     setStatus('added')
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => setStatus('idle'), 1000)
-  }, [status, product, addItem])
 
-  const isDisabled = product.status === 'out-of-stock'
+    toast.success(`${product.name} añadido a tu cotización`, {
+      action: {
+        label: 'Ver lista',
+        onClick: () => setDrawerOpen(true),
+      },
+    })
+  }, [isDisabled, isInQuotation, status, product, addItem, setDrawerOpen])
 
   return (
     <article 
-      className="group relative flex flex-col h-full bg-white border border-neutral-200 rounded-lg overflow-hidden cursor-pointer transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-md hover:border-neutral-300"
+      className="group relative flex flex-col h-full bg-white border border-neutral-200 rounded-lg overflow-hidden transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-md hover:border-neutral-300"
       role="region"
       aria-label={product.name}
     >
-      {/* ── Área de Imagen con Overlay ── */}
-      <Link href={`/producto/${product.slug}`} className="relative aspect-square bg-gray-50 overflow-hidden block">
-        {/* Badges superiores */}
-        <div className="absolute top-2 left-2 right-2 z-10 flex justify-between items-start">
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wide border shadow-sm ${badge.bgClass} ${badge.textClass}`}
-            aria-label={`Estado: ${product.status}`}
-          >
-            <span aria-hidden="true">{badge.icon}</span>
-            {badge.label}
-          </span>
-
-
-        </div>
-
-        {/* Imagen del Producto */}
-        <img
-          src={product.image}
-          alt={product.name}
-          loading="lazy"
-          className="w-full h-full object-contain p-3 group-hover:scale-110 transition-transform duration-500 ease-out"
-        />
-        
-        {/* Gradiente inferior suave para contraste */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      </Link>
-
-      {/* ── Contenido de la Tarjeta ── */}
-      <div className="flex flex-col flex-grow p-3 md:p-3.5 grid grid-rows-[auto_1fr_auto] gap-2">
-        {/* Metadatos: Marca */}
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-100 px-1.5 py-0.5 rounded-sm">
-            {product.brand}
-          </span>
-        </div>
-
-        {/* Título Principal */}
-        <Link href={`/producto/${product.slug}`} className="block group/title">
-          <h3 className="text-xs md:text-sm font-bold text-gray-900 min-h-[2rem] md:min-h-[2.2rem] leading-tight group-hover/title:text-yellow-600 transition-colors text-left line-clamp-2">
-            {product.name}
-          </h3>
-        </Link>
-
-        {/* Descripción Corta - Forzamos text-left para escaneo rápido */}
-        <p className="text-[11px] text-gray-500 line-clamp-2 leading-snug text-left">
-          {product.shortDescription}
-        </p>
-
-        {/* Variantes disponibles (potencias, medidas, etc.) */}
-        {product.variants && product.variants.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-700 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded-md">
-              <span className="text-[9px] uppercase font-bold text-amber-800">{product.variantLabel || 'Medidas'}:</span>
-              <span>
-                {product.variants.length > 3
-                  ? `${product.variants[0].value} a ${product.variants[product.variants.length - 1].value} (${product.variants.length} opciones)`
-                  : product.variants.map(v => v.value).join(', ')}
-              </span>
+      {/* ── Enlace completo de la tarjeta (imagen + detalles) ── */}
+      <Link
+        href={`/producto/${product.slug}`}
+        className="flex flex-col flex-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-yellow-400"
+      >
+        {/* ── Área de Imagen con Overlay ── */}
+        <div className="relative aspect-square bg-gray-50 overflow-hidden block">
+          {/* Badges superiores */}
+          <div className="absolute top-2 left-2 right-2 z-10 flex justify-between items-start">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wide border shadow-sm ${badge.bgClass} ${badge.textClass}`}
+              aria-label={`Estado: ${product.status}`}
+            >
+              <span aria-hidden="true">{badge.icon}</span>
+              {badge.label}
             </span>
           </div>
-        )}
-        <div className="pt-1.5 border-t border-gray-50">
-          <Button
-            onClick={handleAddClick}
-            disabled={isDisabled || isInQuotation}
-            aria-live="polite"
-            aria-label={
-              status === 'added' ? 'Producto añadido a la cotización' : `Agregar ${product.name} a mi cotización`
-            }
-            aria-pressed={isInQuotation}
-            className={`w-full py-2 px-3 rounded-md font-semibold text-xs flex items-center justify-center gap-1.5 transition-all duration-200 ease-out active:scale-95 ${
-              isInQuotation
-                ? 'bg-yellow-50 border-2 border-yellow-400 text-yellow-800 hover:bg-yellow-100 cursor-default'
-                : status === 'added'
-                  ? 'bg-neutral-800 text-white cursor-default shadow-md'
-                  : isDisabled
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-                    : 'bg-yellow-400 hover:bg-yellow-300 text-neutral-900 shadow-sm hover:shadow-md'
-            }`}
-          >
-            {isInQuotation ? (
-              <>
-                <Check className="w-4 h-4 shrink-0" />
-                <span className="truncate">Agregado</span>
-              </>
-            ) : status === 'added' ? (
-              <>
-                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="truncate">¡Añadido!</span>
-              </>
-            ) : isDisabled ? (
-              <>
-                <Info className="w-4 h-4 shrink-0" />
-                <span className="truncate">Agotado</span>
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4 shrink-0" />
-                <span className="truncate">Cotizar Ahora</span>
-              </>
-            )}
-          </Button>
+
+          {/* Imagen del Producto */}
+          <img
+            src={product.image}
+            alt={product.name}
+            loading="lazy"
+            className="w-full h-full object-contain p-3 group-hover:scale-110 transition-transform duration-500 ease-out"
+          />
+
+          {/* Gradiente inferior suave para contraste */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         </div>
+
+        {/* ── Contenido de la Tarjeta ── */}
+        <div className="flex flex-col flex-grow p-3 md:p-3.5 pb-2 gap-2">
+          {/* Metadatos: Marca */}
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-gray-100 px-1.5 py-0.5 rounded-sm">
+              {product.brand}
+            </span>
+          </div>
+
+          {/* Título Principal */}
+          <h3 className="text-xs md:text-sm font-bold text-gray-900 min-h-[2rem] md:min-h-[2.2rem] leading-tight group-hover:text-yellow-600 transition-colors text-left line-clamp-2">
+            {product.name}
+          </h3>
+
+          {/* Descripción Corta - Forzamos text-left para escaneo rápido */}
+          <p className="text-[11px] text-gray-500 line-clamp-2 leading-snug text-left">
+            {product.shortDescription}
+          </p>
+
+          {/* Variantes disponibles (potencias, medidas, etc.) */}
+          {product.variants && product.variants.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-auto">
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-700 bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 rounded-md">
+                <span className="text-[9px] uppercase font-bold text-amber-800">{product.variantLabel || 'Medidas'}:</span>
+                <span>
+                  {product.variants.length > 3
+                    ? `${product.variants[0].value} a ${product.variants[product.variants.length - 1].value} (${product.variants.length} opciones)`
+                    : product.variants.map(v => v.value).join(', ')}
+                </span>
+              </span>
+            </div>
+          )}
+        </div>
+      </Link>
+
+      {/* ── Botón de Cotizar ── */}
+      <div className="px-3 pb-3 md:px-3.5 md:pb-3.5 pt-1.5 border-t border-gray-50">
+        <Button
+          onClick={handleAddClick}
+          disabled={isDisabled}
+          aria-live="polite"
+          aria-label={
+            isInQuotation
+              ? `Ver ${product.name} en tu lista de cotización`
+              : status === 'added'
+                ? 'Producto añadido a la cotización'
+                : isDisabled
+                  ? `${product.name} agotado`
+                  : `Agregar ${product.name} a mi cotización`
+          }
+          aria-pressed={isInQuotation}
+          className={`w-full py-2 px-3 rounded-md font-semibold text-xs flex items-center justify-center gap-1.5 transition-all duration-200 ease-out active:scale-95 ${
+            isInQuotation
+              ? 'bg-yellow-50 border-2 border-yellow-400 text-yellow-900 hover:bg-yellow-100 cursor-pointer'
+              : status === 'added'
+                ? 'bg-neutral-800 text-white cursor-pointer shadow-md'
+                : isDisabled
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
+                  : 'bg-yellow-400 hover:bg-yellow-300 text-neutral-900 shadow-sm hover:shadow-md cursor-pointer'
+          }`}
+        >
+          {isInQuotation ? (
+            <>
+              <Check className="w-4 h-4 shrink-0" />
+              <span className="truncate">En lista · Ver</span>
+            </>
+          ) : status === 'added' ? (
+            <>
+              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span className="truncate">¡Añadido!</span>
+            </>
+          ) : isDisabled ? (
+            <>
+              <Info className="w-4 h-4 shrink-0" />
+              <span className="truncate">Agotado</span>
+            </>
+          ) : (
+            <>
+              <Plus className="w-4 h-4 shrink-0" />
+              <span className="truncate">Cotizar Ahora</span>
+            </>
+          )}
+        </Button>
       </div>
     </article>
   )

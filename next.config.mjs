@@ -19,6 +19,11 @@ const nextConfig = {
         destination: '/',
         permanent: true,
       },
+      {
+        source: '/catalogo/herramientas-en-general',
+        destination: '/catalogo/herramientas-electricas',
+        permanent: true,
+      },
     ]
   },
   // Configuración de Turbopack para silenciar advertencias de monorepo

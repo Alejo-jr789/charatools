@@ -10,6 +10,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { Plus, Check, Info, Ruler } from 'lucide-react'
+import { toast } from 'sonner'
 import Image from 'next/image'
 import { useQuotationStore } from '@/store/quotationStore'
 import type { CatalogProduct, StockStatus } from '@/lib/catalog.types'
@@ -35,8 +36,9 @@ export function ProductRow({ product }: ProductRowProps) {
     return () => { if (timerRef.current) clearTimeout(timerRef.current) }
   }, [])
 
-  const addItem     = useQuotationStore((s) => s.addItem)
-  const isInStore   = useQuotationStore((s) => s.items.some((i) => i.id === product.id))
+  const addItem       = useQuotationStore((s) => s.addItem)
+  const setDrawerOpen = useQuotationStore((s) => s.setDrawerOpen)
+  const isInStore     = useQuotationStore((s) => s.items.some((i) => i.id === product.id))
   const isInQuotation = mounted && isInStore
 
   const dot = STATUS_DOT[product.status]
@@ -45,7 +47,13 @@ export function ProductRow({ product }: ProductRowProps) {
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault()
-    if (isDisabled || isInQuotation || addStatus === 'added') return
+    if (isDisabled) return
+
+    if (isInQuotation || addStatus === 'added') {
+      setDrawerOpen(true)
+      return
+    }
+
     addItem({
       id:        product.id,
       name:      product.name,
@@ -57,6 +65,13 @@ export function ProductRow({ product }: ProductRowProps) {
     setAddStatus('added')
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => setAddStatus('idle'), 1200)
+
+    toast.success(`${product.name} añadido a tu cotización`, {
+      action: {
+        label: 'Ver lista',
+        onClick: () => setDrawerOpen(true),
+      },
+    })
   }
 
   return (
@@ -132,10 +147,10 @@ export function ProductRow({ product }: ProductRowProps) {
       {/* Botón de cotizar */}
       <button
         onClick={handleAdd}
-        disabled={isDisabled || isInQuotation}
+        disabled={isDisabled}
         aria-label={
           isInQuotation
-            ? `${product.name} ya está en tu lista`
+            ? `Ver ${product.name} en tu lista de cotización`
             : isDisabled
               ? 'Sin stock'
               : `Agregar ${product.name} a cotización`
@@ -148,10 +163,10 @@ export function ProductRow({ product }: ProductRowProps) {
           isDisabled
             ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
             : isInQuotation
-              ? 'bg-white border-2 border-yellow-400 text-gray-800 cursor-default'
+              ? 'bg-white border-2 border-yellow-400 text-gray-800 hover:bg-yellow-50 cursor-pointer'
               : addStatus === 'added'
-                ? 'bg-neutral-800 text-white cursor-default'
-                : 'bg-yellow-400 hover:bg-yellow-500 text-black shadow-sm hover:shadow-yellow-200/60',
+                ? 'bg-neutral-800 text-white cursor-pointer'
+                : 'bg-yellow-400 hover:bg-yellow-500 text-black shadow-sm hover:shadow-yellow-200/60 cursor-pointer',
         ].join(' ')}
       >
         {isInQuotation ? (
